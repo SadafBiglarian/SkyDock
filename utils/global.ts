@@ -18,3 +18,9 @@ export function dateGregorianToJalali(value: string): string {
   }
   return "";
 }
+
+export const extractNameFromPath = (path: string): string => {
+  const cleanedPath = path.endsWith("/") ? path.slice(0, -1) : path;
+  const parts = cleanedPath.split("/");
+  return parts[parts.length - 1];
+};

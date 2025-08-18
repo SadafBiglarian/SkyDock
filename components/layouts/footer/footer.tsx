@@ -20,7 +20,7 @@ export default function Footer() {
             text-start lg:text-start z-20 "
             >
               <div className="flex-row py-5 ">
-                <Link href={""} className="flex gap-5 font-vazir text-xl m-2 ">
+                <Link href={""} className="flex gap-5 text-white font-vazir text-xl m-2 ">
                   <Image
                     src={"/images/phone.svg"}
                     alt={"phone"}
@@ -29,7 +29,7 @@ export default function Footer() {
                   />
                   <p>تماس با ما</p>
                 </Link>
-                <Link href={""} className="flex gap-5 font-vazir text-xl m-2 ">
+                <Link href={""} className="flex gap-5 text-white font-vazir text-xl m-2 ">
                   <Image
                     src={"/images/message.svg"}
                     alt={"phone"}
@@ -38,7 +38,7 @@ export default function Footer() {
                   />
                   <p>نظرات کاربران </p>
                 </Link>
-                <Link href={""} className="flex gap-5 font-vazir text-xl m-2">
+                <Link href={""} className="flex gap-5 text-white font-vazir text-xl m-2">
                   <Image
                     src={"/images/email.svg"}
                     alt={"phone"}

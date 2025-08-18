@@ -15,7 +15,13 @@ export default function StorageCard({ storage }: { storage: IStorage }) {
     if (user) {
       dispatch(
         buyStorage({ userID: user.id, storageTypeID: storage.storageTypeID })
-      );
+      ).then((result) => {
+        if (result.meta.requestStatus == "fulfilled") {
+          if (result.payload?.link) {
+            open(result.payload.link);
+          }
+        }
+      });
     }
   };
 
@@ -40,7 +46,7 @@ export default function StorageCard({ storage }: { storage: IStorage }) {
       </h3>
 
       <p className="font-vazir text-2xl font-bold text-gray-900 mb-2">
-        {storage.price} ریال
+        {storage.price.toLocaleString("Fa")} تومان
       </p>
 
       <p className="font-vazir text-lg font-normal text-gray-700">

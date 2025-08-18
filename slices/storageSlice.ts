@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ServiceError } from "../types/global";
 import { toast } from "react-toastify";
-import { DEFAULT_ERROR_MESSAGE } from "@/utils/global";
+import { DEFAULT_ERROR_MESSAGE, extractNameFromPath } from "@/utils/global";
 import {
   buyStorageService,
   getUserStorageListService,
@@ -19,6 +19,11 @@ import {
   getAdminStoragesService,
   createAdminStorageService,
   updateAdminStorageService,
+  deleteAdminStorageService,
+  activeUserStorageService,
+  getUserStoragePublicLinkFileService,
+  getUserStorageService,
+  changeUserStoragePublicPrivateService,
 } from "@/services/storage";
 import {
   ICreateStorageForm,
@@ -54,6 +59,21 @@ export const buyStorage = createAsyncThunk(
   }
 );
 
+export const activeUserStorage = createAsyncThunk(
+  "storage/activeUserStorage",
+  async (
+    { userStorageId, authority }: { userStorageId: number; authority: string },
+    thunkAPI
+  ) => {
+    try {
+      return await activeUserStorageService(userStorageId, authority);
+    } catch (error: unknown) {
+      const typedError = error as ServiceError;
+      return thunkAPI.rejectWithValue(typedError.message);
+    }
+  }
+);
+
 export const getUserStorages = createAsyncThunk(
   "storage/getUserStorages",
   async (userId: number, thunkAPI) => {
@@ -79,11 +99,33 @@ export const extendUserStorageTime = createAsyncThunk(
   }
 );
 
+export const getUserStorage = createAsyncThunk(
+  "storage/getUserStorage",
+  async (userStorageId: number, thunkAPI) => {
+    try {
+      return await getUserStorageService(userStorageId);
+    } catch (error: unknown) {
+      const typedError = error as ServiceError;
+      return thunkAPI.rejectWithValue(typedError.message);
+    }
+  }
+);
+
 export const getUserStorageList = createAsyncThunk(
   "storage/getUserStorageList",
-  async (userId: number, thunkAPI) => {
+  async (
+    {
+      userStorageId,
+      folderPath,
+    }: { userStorageId: number; folderPath: string },
+    thunkAPI
+  ) => {
     try {
-      return await getUserStorageListService(userId);
+      const response = await getUserStorageListService(
+        userStorageId,
+        folderPath
+      );
+      return { response, folderPath };
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -93,9 +135,21 @@ export const getUserStorageList = createAsyncThunk(
 
 export const getUserStorageUsage = createAsyncThunk(
   "storage/getUserStorageUsage",
-  async (userId: number, thunkAPI) => {
+  async (userStorageId: number, thunkAPI) => {
     try {
-      return await getUserStorageUsageService(userId);
+      return await getUserStorageUsageService(userStorageId);
+    } catch (error: unknown) {
+      const typedError = error as ServiceError;
+      return thunkAPI.rejectWithValue(typedError.message);
+    }
+  }
+);
+
+export const changeUserStoragePublicPrivate = createAsyncThunk(
+  "storage/changeUserStoragePublicPrivate",
+  async (userStorageId: number, thunkAPI) => {
+    try {
+      return await changeUserStoragePublicPrivateService(userStorageId);
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -106,12 +160,15 @@ export const getUserStorageUsage = createAsyncThunk(
 export const createStorageFolder = createAsyncThunk(
   "storage/createStorageFolder",
   async (
-    { userId, folderName }: { userId: number; folderName: string },
+    {
+      userStorageId,
+      folderPath,
+    }: { userStorageId: number; folderPath: string },
     thunkAPI
   ) => {
     try {
-      await createStorageFolderService(userId, folderName);
-      return folderName;
+      await createStorageFolderService(userStorageId, folderPath);
+      return folderPath;
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -123,16 +180,16 @@ export const uploadFileToStorageFolder = createAsyncThunk(
   "storage/uploadFileToStorageFolder",
   async (
     {
-      userId,
-      folderName,
+      userStorageId,
+      folderPath,
       formData,
-    }: { userId: number; folderName: string; formData: FormData },
+    }: { userStorageId: number; folderPath: string; formData: FormData },
     thunkAPI
   ) => {
     try {
       return await uploadFileToStorageFolderService(
-        userId,
-        folderName,
+        userStorageId,
+        folderPath,
         formData
       );
     } catch (error: unknown) {
@@ -146,15 +203,19 @@ export const renameStorageFolder = createAsyncThunk(
   "storage/renameStorageFolder",
   async (
     {
-      userId,
-      oldFolderName,
-      newFolderName,
-    }: { userId: number; oldFolderName: string; newFolderName: string },
+      userStorageId,
+      oldFolderPath,
+      newFolderPath,
+    }: { userStorageId: number; oldFolderPath: string; newFolderPath: string },
     thunkAPI
   ) => {
     try {
-      await renameStorageFolderService(userId, oldFolderName, newFolderName);
-      return { oldFolderName, newFolderName };
+      await renameStorageFolderService(
+        userStorageId,
+        oldFolderPath,
+        newFolderPath
+      );
+      return { oldFolderPath, newFolderPath };
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -166,26 +227,26 @@ export const moveStoregeFile = createAsyncThunk(
   "storage/moveStoregeFile",
   async (
     {
-      userId,
-      oldFolderName,
-      newFolderName,
+      userStorageId,
+      oldFolderPath,
+      newFolderPath,
       fileName,
     }: {
-      userId: number;
-      oldFolderName: string;
-      newFolderName: string;
+      userStorageId: number;
+      oldFolderPath: string;
+      newFolderPath: string;
       fileName: string;
     },
     thunkAPI
   ) => {
     try {
       await moveStoregeFileService(
-        userId,
-        oldFolderName,
-        newFolderName,
+        userStorageId,
+        oldFolderPath,
+        newFolderPath,
         fileName
       );
-      return { oldFolderName, newFolderName, fileName };
+      return { oldFolderPath, newFolderPath, fileName };
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -197,17 +258,17 @@ export const deleteStorageFolder = createAsyncThunk(
   "storage/deleteStorageFolder",
   async (
     {
-      userId,
-      folderName,
+      userStorageId,
+      folderPath,
     }: {
-      userId: number;
-      folderName: string;
+      userStorageId: number;
+      folderPath: string;
     },
     thunkAPI
   ) => {
     try {
-      await deleteStorageFolderService(userId, folderName);
-      return folderName;
+      await deleteStorageFolderService(userStorageId, folderPath);
+      return folderPath;
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -219,17 +280,17 @@ export const deleteStorageFile = createAsyncThunk(
   "storage/deleteStorageFile",
   async (
     {
-      userId,
-      fileName,
+      userStorageId,
+      filePath,
     }: {
-      userId: number;
-      fileName: string;
+      userStorageId: number;
+      filePath: string;
     },
     thunkAPI
   ) => {
     try {
-      await deleteStorageFileService(userId, fileName);
-      return fileName;
+      await deleteStorageFileService(userStorageId, filePath);
+      return filePath;
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -240,15 +301,26 @@ export const deleteStorageFile = createAsyncThunk(
 export const downloadUserStorageFile = createAsyncThunk(
   "storage/downloadUserStorageFile",
   async (
-    {
-      userId,
-      folderName,
-      fileName,
-    }: { userId: number; folderName: string; fileName: string },
+    { userStorageId, filePath }: { userStorageId: number; filePath: string },
     thunkAPI
   ) => {
     try {
-      return await downloadUserStorageFileService(userId, folderName, fileName);
+      return await downloadUserStorageFileService(userStorageId, filePath);
+    } catch (error: unknown) {
+      const typedError = error as ServiceError;
+      return thunkAPI.rejectWithValue(typedError.message);
+    }
+  }
+);
+
+export const getUserStoragePublicLinkFile = createAsyncThunk(
+  "storage/getUserStoragePublicLinkFile",
+  async (
+    { userStorageId, filePath }: { userStorageId: number; filePath: string },
+    thunkAPI
+  ) => {
+    try {
+      return await getUserStoragePublicLinkFileService(userStorageId, filePath);
     } catch (error: unknown) {
       const typedError = error as ServiceError;
       return thunkAPI.rejectWithValue(typedError.message);
@@ -296,7 +368,7 @@ export const deleteAdminStorage = createAsyncThunk(
   "storage/deleteAdminStorage",
   async (id: number, thunkAPI) => {
     try {
-      await getAdminStoragesService();
+      await deleteAdminStorageService(id);
       return id;
     } catch (error: unknown) {
       const typedError = error as ServiceError;
@@ -309,7 +381,12 @@ const storageSlice = createSlice({
   name: "storage",
   initialState: {
     storages: [],
-    userStorageList: [],
+    userStorages: [],
+    userStorageFolder: {
+      folderPath: "",
+      folders: [],
+      files: [],
+    },
     userStorageUsage: {
       sizeInBytes: 0,
       sizeInMB: 0,
@@ -337,7 +414,6 @@ const storageSlice = createSlice({
       })
       .addCase(buyStorage.fulfilled, (state) => {
         state.isStorageLoading = false;
-        toast.success("فضای ذخیره سازی با موفقیت خریداری شد.");
       })
       .addCase(buyStorage.rejected, (state, action) => {
         state.isStorageLoading = false;
@@ -349,7 +425,9 @@ const storageSlice = createSlice({
         state.isStorageLoading = true;
       })
       .addCase(getUserStorages.fulfilled, (state, action) => {
-        state.userStorage = action.payload;
+        state.userStorages = Array.isArray(action.payload)
+          ? action.payload
+          : [];
         state.isStorageLoading = false;
       })
       .addCase(getUserStorages.rejected, (state, action) => {
@@ -373,33 +451,32 @@ const storageSlice = createSlice({
           action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
         );
       })
+      .addCase(getUserStorage.pending, (state) => {
+        state.isStorageLoading = true;
+      })
+      .addCase(getUserStorage.fulfilled, (state, action) => {
+        state.userStorage = action.payload;
+        state.isStorageLoading = false;
+      })
+      .addCase(getUserStorage.rejected, (state, action) => {
+        state.isStorageLoading = false;
+        toast.error(
+          action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
+        );
+      })
       .addCase(getUserStorageList.pending, (state) => {
         state.isStorageLoading = true;
       })
       .addCase(getUserStorageList.fulfilled, (state, action) => {
-        if (Array.isArray(action.payload)) {
-          const foldersMap = new Map<string, IUserStorageFolder>();
-          action.payload.forEach((path) => {
-            if (path.endsWith("/")) {
-              const folderName = path.slice(0, -1);
-              if (!foldersMap.has(folderName)) {
-                foldersMap.set(folderName, { name: folderName, files: [] });
-              }
-            } else {
-              const pathParts = path.split("/");
-              const folderName = pathParts[0];
-              const fileName = pathParts.slice(1).join("/");
-              if (!foldersMap.has(folderName)) {
-                foldersMap.set(folderName, { name: folderName, files: [] });
-              }
-              const folder = foldersMap.get(folderName);
-              if (folder) {
-                folder.files.push(fileName);
-              }
-            }
-          });
-          state.userStorageList = Array.from(foldersMap.values());
-        }
+        const { folderPath, response } = action.payload;
+        const folders = response.item1.map(extractNameFromPath);
+        const files = response.item2.map(extractNameFromPath);
+        const newFolderContents: IUserStorageFolder = {
+          folderPath,
+          folders,
+          files,
+        };
+        state.userStorageFolder = newFolderContents;
         state.isStorageLoading = false;
       })
       .addCase(getUserStorageList.rejected, (state, action) => {
@@ -426,16 +503,37 @@ const storageSlice = createSlice({
           action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
         );
       })
+      .addCase(changeUserStoragePublicPrivate.pending, (state) => {
+        state.isStorageLoading = true;
+      })
+      .addCase(changeUserStoragePublicPrivate.fulfilled, (state) => {
+        if (state.userStorage) {
+          state.userStorage.isPublic = !state.userStorage.isPublic;
+        }
+        state.isStorageLoading = false;
+      })
+      .addCase(changeUserStoragePublicPrivate.rejected, (state, action) => {
+        state.isStorageLoading = false;
+        toast.error(
+          action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
+        );
+      })
       .addCase(createStorageFolder.pending, (state) => {
         state.isStorageLoading = true;
       })
       .addCase(createStorageFolder.fulfilled, (state, action) => {
-        if (action.payload) {
-          state.userStorageList = [
-            ...state.userStorageList,
-            { name: action.payload, files: [] },
-          ];
-          toast.success(`پوشه ${action.payload} با موفقیت ایجاد شد.`);
+        if (action.payload && state.userStorageFolder) {
+          const newFolderPath = action.payload;
+          const newFolderName = newFolderPath.split("/").pop() || "";
+          const pathParts = newFolderPath.split("/");
+          pathParts.pop();
+          const parentPath = pathParts.join("/");
+          if (state.userStorageFolder.folderPath === parentPath) {
+            if (!state.userStorageFolder.folders.includes(newFolderName)) {
+              state.userStorageFolder.folders.push(newFolderName);
+              toast.success(`پوشه ${newFolderName} با موفقیت ایجاد شد.`);
+            }
+          }
         }
         state.isStorageLoading = false;
       })
@@ -450,27 +548,26 @@ const storageSlice = createSlice({
       })
       .addCase(uploadFileToStorageFolder.fulfilled, (state, action) => {
         try {
-          const url = new URL(action.payload?.url);
-          const pathParts = url.pathname.split("/").filter((part) => part);
-          if (pathParts.length >= 2) {
-            const fileName = pathParts[pathParts.length - 1];
-            const folderName = pathParts[pathParts.length - 2];
-            const targetFolder = state.userStorageList.find(
-              (folder) => folder.name === folderName
+          if (action.payload?.url && state.userStorageFolder) {
+            const url = new URL(action.payload.url);
+            const encodedPathParts = url.pathname
+              .split("/")
+              .filter((part) => part)
+              .slice(1);
+            const decodedPathParts = encodedPathParts.map((part) =>
+              decodeURIComponent(part)
             );
-            if (targetFolder) {
-              targetFolder.files.push(fileName);
-              toast.success(
-                `فایل ${fileName} با موفیقت به پوشه ${folderName} اضافه شد.`
-              );
-            } else {
-              toast.error(DEFAULT_ERROR_MESSAGE);
+            const fileName = decodedPathParts.pop() || "";
+            const parentPath = decodedPathParts.join("/");
+            if (fileName && state.userStorageFolder.folderPath === parentPath) {
+              if (!state.userStorageFolder.files.includes(fileName)) {
+                state.userStorageFolder.files.push(fileName);
+                toast.success(`فایل ${fileName} با موفقیت آپلود شد.`);
+              }
             }
-          } else {
-            toast.error(DEFAULT_ERROR_MESSAGE);
           }
         } catch {
-          toast.error(DEFAULT_ERROR_MESSAGE);
+          toast.error("خطایی در به‌روزرسانی لیست فایل‌ها رخ داد.");
         }
         state.isStorageLoading = false;
       })
@@ -484,17 +581,22 @@ const storageSlice = createSlice({
         state.isStorageLoading = true;
       })
       .addCase(renameStorageFolder.fulfilled, (state, action) => {
-        const { oldFolderName, newFolderName } = action.payload;
-        const folderToRename = state.userStorageList.find(
-          (folder) => folder.name === oldFolderName
-        );
-        if (folderToRename) {
-          folderToRename.name = newFolderName;
-          toast.success(
-            `نام پوشه از ${oldFolderName} به ${newFolderName} با موفقیت تغییر یافت.`
-          );
-        } else {
-          toast.error(DEFAULT_ERROR_MESSAGE);
+        if (action.payload && state.userStorageFolder) {
+          const { oldFolderPath, newFolderPath } = action.payload;
+          const oldPathParts = oldFolderPath.split("/");
+          const oldFolderName = oldPathParts.pop() || "";
+          const parentPath = oldPathParts.join("/");
+          if (state.userStorageFolder.folderPath === parentPath) {
+            const newFolderName = newFolderPath.split("/").pop() || "";
+            const folderIndex =
+              state.userStorageFolder.folders.indexOf(oldFolderName);
+            if (folderIndex > -1) {
+              state.userStorageFolder.folders[folderIndex] = newFolderName;
+              toast.success(
+                `نام پوشه با موفقیت به ${newFolderName} تغییر یافت.`
+              );
+            }
+          }
         }
         state.isStorageLoading = false;
       })
@@ -508,30 +610,23 @@ const storageSlice = createSlice({
         state.isStorageLoading = true;
       })
       .addCase(moveStoregeFile.fulfilled, (state, action) => {
-        const { oldFolderName, newFolderName, fileName } = action.payload;
-        const sourceFolder = state.userStorageList.find(
-          (folder) => folder.name === oldFolderName
-        );
-        const destinationFolder = state.userStorageList.find(
-          (folder) => folder.name === newFolderName
-        );
-        if (sourceFolder && destinationFolder) {
-          const fileIndex = sourceFolder.files.indexOf(fileName);
-          if (fileIndex > -1) {
-            sourceFolder.files.splice(fileIndex, 1);
-            destinationFolder.files.push(fileName);
-            toast.success(
-              `فایل ${fileName} از پوشه ${oldFolderName} به پوشه ${newFolderName} با موفقیت انتقال یافت.`
-            );
-          } else {
-            toast.error(DEFAULT_ERROR_MESSAGE);
+        if (action.payload && state.userStorageFolder) {
+          const { oldFolderPath, newFolderPath, fileName } = action.payload;
+          let updateOccurred = false;
+          if (state.userStorageFolder.folderPath === oldFolderPath) {
+            const fileIndex = state.userStorageFolder.files.indexOf(fileName);
+            if (fileIndex > -1) {
+              state.userStorageFolder.files.splice(fileIndex, 1);
+              updateOccurred = true;
+            }
+          } else if (state.userStorageFolder.folderPath === newFolderPath) {
+            if (!state.userStorageFolder.files.includes(fileName)) {
+              state.userStorageFolder.files.push(fileName);
+              updateOccurred = true;
+            }
           }
-        } else {
-          if (!sourceFolder) {
-            toast.error(DEFAULT_ERROR_MESSAGE);
-          }
-          if (!destinationFolder) {
-            toast.error(DEFAULT_ERROR_MESSAGE);
+          if (updateOccurred) {
+            toast.success(`فایل ${fileName} با موفقیت انتقال یافت.`);
           }
         }
         state.isStorageLoading = false;
@@ -546,15 +641,19 @@ const storageSlice = createSlice({
         state.isStorageLoading = true;
       })
       .addCase(deleteStorageFolder.fulfilled, (state, action) => {
-        const folderNameToDelete = action.payload;
-        const folderIndex = state.userStorageList.findIndex(
-          (folder) => folder.name === folderNameToDelete
-        );
-        if (folderIndex > -1) {
-          state.userStorageList.splice(folderIndex, 1);
-          toast.success(`پوشه ${folderNameToDelete} با موفقیت حذف شد.`);
-        } else {
-          toast.error(DEFAULT_ERROR_MESSAGE);
+        if (action.payload && state.userStorageFolder) {
+          const deletedFolderPath = action.payload;
+          const pathParts = deletedFolderPath.split("/");
+          const folderNameToDelete = pathParts.pop() || "";
+          const parentPath = pathParts.join("/");
+          if (state.userStorageFolder.folderPath === parentPath) {
+            const folderIndex =
+              state.userStorageFolder.folders.indexOf(folderNameToDelete);
+            if (folderIndex > -1) {
+              state.userStorageFolder.folders.splice(folderIndex, 1);
+              toast.success(`پوشه ${folderNameToDelete} با موفقیت حذف شد.`);
+            }
+          }
         }
         state.isStorageLoading = false;
       })
@@ -568,22 +667,19 @@ const storageSlice = createSlice({
         state.isStorageLoading = true;
       })
       .addCase(deleteStorageFile.fulfilled, (state, action) => {
-        const fileNameToDelete = action.payload;
-        let fileFoundAndDeleted = false;
-        for (const folder of state.userStorageList) {
-          const fileIndex = folder.files.findIndex(
-            (file) => file === fileNameToDelete
-          );
-          if (fileIndex > -1) {
-            folder.files.splice(fileIndex, 1);
-            fileFoundAndDeleted = true;
-            break;
+        if (action.payload && state.userStorageFolder) {
+          const deletedFilePath = action.payload;
+          const pathParts = deletedFilePath.split("/");
+          const fileNameToDelete = pathParts.pop() || "";
+          const parentPath = pathParts.join("/");
+          if (state.userStorageFolder.folderPath === parentPath) {
+            const fileIndex =
+              state.userStorageFolder.files.indexOf(fileNameToDelete);
+            if (fileIndex > -1) {
+              state.userStorageFolder.files.splice(fileIndex, 1);
+              toast.success(`فایل ${fileNameToDelete} با موفقیت حذف شد.`);
+            }
           }
-        }
-        if (!fileFoundAndDeleted) {
-          toast.error(DEFAULT_ERROR_MESSAGE);
-        } else {
-          toast.success(`فایل ${fileNameToDelete} با موفقیت حذف شد.`);
         }
         state.isStorageLoading = false;
       })
@@ -600,6 +696,18 @@ const storageSlice = createSlice({
         state.isStorageLoading = false;
       })
       .addCase(downloadUserStorageFile.rejected, (state, action) => {
+        state.isStorageLoading = false;
+        toast.error(
+          action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
+        );
+      })
+      .addCase(getUserStoragePublicLinkFile.pending, (state) => {
+        state.isStorageLoading = true;
+      })
+      .addCase(getUserStoragePublicLinkFile.fulfilled, (state) => {
+        state.isStorageLoading = false;
+      })
+      .addCase(getUserStoragePublicLinkFile.rejected, (state, action) => {
         state.isStorageLoading = false;
         toast.error(
           action?.payload ? action?.payload?.toString() : DEFAULT_ERROR_MESSAGE
@@ -644,7 +752,7 @@ const storageSlice = createSlice({
               ? action.payload
               : storage
           );
-          toast.success("فضای ذخیره سازی با موفقیت ویرایش ساخته شد.");
+          toast.success("فضای ذخیره سازی با موفقیت ویرایش شد.");
         }
         state.isStorageLoading = false;
       })
@@ -661,7 +769,7 @@ const storageSlice = createSlice({
         state.storages = state.storages.filter(
           (storage) => storage.storageTypeID !== action.payload
         );
-        toast.success("فضای ذخیره سازی با موفقیت حذف ساخته شد.");
+        toast.success("فضای ذخیره سازی با موفقیت حذف شد.");
         state.isStorageLoading = false;
       })
       .addCase(deleteAdminStorage.rejected, (state, action) => {

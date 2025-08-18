@@ -29,7 +29,9 @@ export interface IAdminUser extends Omit<IUser, "id" | "role"> {
   isActive: boolean;
 }
 
-export type IUserEditForm = Omit<IUser, "id" | "role" | "avatar">;
+export interface IUserEditForm extends Omit<IUser, "id" | "role" | "avatar"> {
+  password: string;
+}
 
 export interface IAdmin {
   id: number;

@@ -1,7 +1,8 @@
 export interface IStorageState {
   storages: IStorage[];
+  userStorages: IUserStorage[];
   userStorage?: IUserStorage;
-  userStorageList: IUserStorageFolder[];
+  userStorageFolder: IUserStorageFolder;
   userStorageUsage: IUserStorageUsage;
   isStorageLoading: boolean;
 }
@@ -24,14 +25,16 @@ export interface IUserStorage {
     price: number;
     month: number;
   };
-  totalPrice: number;
+  userID: number;
   startDate: string;
   endDate: string;
   isActive: boolean;
+  isPublic: boolean;
 }
 
 export interface IUserStorageFolder {
-  name: string;
+  folderPath: string;
+  folders: string[];
   files: string[];
 }
 

@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AppThunkDispatch } from "@/types/global";
-import { extendUserStorageTime, getUserStorages } from "@/slices/storageSlice";
+import {
+  extendUserStorageTime,
+  getUserStorages,
+} from "@/slices/storageSlice";
 import { RootState } from "@/app/store";
 import UserStorageCard from "../storage/UserStorageCard";
 import {
@@ -14,6 +17,8 @@ import {
   Form,
   InputNumber,
   Flex,
+  Row,
+  Col,
 } from "antd";
 
 const { Title, Text } = Typography;
@@ -21,7 +26,7 @@ const { Title, Text } = Typography;
 export default function Dashboard() {
   const dispatch = useDispatch<AppThunkDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
-  const { userStorage } = useSelector((state: RootState) => state.storage);
+  const { userStorages } = useSelector((state: RootState) => state.storage);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
@@ -65,16 +70,27 @@ export default function Dashboard() {
         <Text strong style={{ fontSize: "18px" }}>
           💾 فضای ذخیره سازی
         </Text>
-        <Button type="primary" onClick={() => setIsModalVisible(true)}>
+        {/* <Button type="primary" onClick={() => setIsModalVisible(true)}>
           تمدید
-        </Button>
+        </Button> */}
       </Flex>
 
-      {userStorage ? (
-        <UserStorageCard userStorage={userStorage} />
-      ) : (
-        <p className="text-xl text-center my-10">اشتراکی ندارید.</p>
-      )}
+      <Row gutter={[24, 24]}>
+        {userStorages.map(
+          (userStorage) =>
+            userStorage.isActive && (
+              <Col
+                key={userStorage.userStorageID}
+                xs={24}
+                sm={12}
+                lg={8}
+                xl={6}
+              >
+                <UserStorageCard userStorage={userStorage} />
+              </Col>
+            )
+        )}
+      </Row>
 
       <Modal
         title="تمدید فضای ذخیره سازی"

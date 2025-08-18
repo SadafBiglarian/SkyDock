@@ -24,7 +24,7 @@ export default function AdminHeader() {
     <div>
       <header className="bg-gradient-to-l z-40  from-[#0C2D42] to-[#5B9FC9] sticky top-0 text-white w-full flex  items-center justify-between md:gap-20  p-2 sm:gap-7">
         <div>
-          <Image src="/images/logo.webp" alt={"logo"} width={80} height={80} />
+          <Image src="/images/logo.png" alt={"logo"} width={80} height={80} />
         </div>
         {admin && (
           <div className="relative">
